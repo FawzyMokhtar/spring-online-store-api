@@ -2,7 +2,6 @@ package com.fm.onlinestore.payments.services;
 
 import java.util.Objects;
 
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.lang.NonNull;
 import org.springframework.stereotype.Service;
 
@@ -16,12 +15,6 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 @Service
 public class CheckoutService {
-
-    @Value("${webApp.url}/${webApp.paymentSuccessPageRoute}")
-    private String paymentSuccessPageUrl;
-
-    @Value("${webApp.url}/${webApp.paymentCancelPageRoute}")
-    private String paymentCancelPageUrl;
 
     private final PaymentGateway paymentGateway;
     private final OrderService orderService;

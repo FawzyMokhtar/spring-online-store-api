@@ -10,8 +10,8 @@ spring:
     open-in-view: false
   jwt:
     secret: ${JWT_SECRET}
-    accessTokenExpiration: 900 # 15 minutes
-    refreshTokenExpiration: 604800 # 7 days
+    access-token-expiration: 900 # 15 minutes
+    refresh-token-expiration: 604800 # 7 days
 # Off by default; enabled by the dev profile (application-dev.yaml).
 springdoc:
   api-docs:
@@ -19,9 +19,9 @@ springdoc:
   swagger-ui:
     enabled: false
 stripe:
-  secretKey: ${STRIPE_SECRET_KEY}
-  webhookSecretKey: ${STRIPE_WEBHOOK_SECRET_KEY}
-webApp:
+  secret-key: ${STRIPE_SECRET_KEY}
+  webhook-secret-key: ${STRIPE_WEBHOOK_SECRET_KEY}
+web-app:
   url: http://localhost:8081
-  paymentSuccessPageRoute: checkout-success.html
-  paymentCancelPageRoute: checkout-cancel.html
+  payment-success-page-route: checkout-success.html
+  payment-cancel-page-route: checkout-cancel.html

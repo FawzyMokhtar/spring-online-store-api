@@ -2,10 +2,10 @@ package com.fm.onlinestore.payments.services;
 
 import java.math.BigDecimal;
 
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import com.fm.onlinestore.payments.config.StripeConfig;
+import com.fm.onlinestore.payments.config.WebAppConfig;
 import com.fm.onlinestore.orders.dtos.OrderDto;
 import com.fm.onlinestore.payments.exceptions.PaymentGatewayException;
 import com.stripe.exception.StripeException;
@@ -19,13 +19,8 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 @Service
 public class StripePaymentGatewayService implements PaymentGateway {
-    @Value("${webApp.url}/${webApp.paymentSuccessPageRoute}")
-    private String paymentSuccessPageUrl;
-
-    @Value("${webApp.url}/${webApp.paymentCancelPageRoute}")
-    private String paymentCancelPageUrl;
-
     private final StripeConfig stripeConfig;
+    private final WebAppConfig webAppConfig;
 
     @Override
     public CheckoutSession createCheckoutSession(OrderDto order) {
@@ -33,8 +28,8 @@ public class StripePaymentGatewayService implements PaymentGateway {
         try {
             var builder = SessionCreateParams.builder()
                     .setMode(SessionCreateParams.Mode.PAYMENT)
-                    .setSuccessUrl(paymentSuccessPageUrl + "?orderId=" + order.getId())
-                    .setCancelUrl(paymentCancelPageUrl + "?orderId=" + order.getId())
+                    .setSuccessUrl(webAppConfig.getPaymentSuccessPageUrl() + "?orderId=" + order.getId())
+                    .setCancelUrl(webAppConfig.getPaymentCancelPageUrl() + "?orderId=" + order.getId())
                     .putMetadata("orderId", order.getId().toString())
                     .setPaymentIntentData(
                             SessionCreateParams.PaymentIntentData.builder()
