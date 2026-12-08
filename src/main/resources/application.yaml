@@ -1,0 +1,27 @@
+spring:
+  application:
+    name: onlinestore
+  datasource:
+    url: jdbc:mysql://localhost:3306/onlinestore_api?createDatabaseIfNotExist=true
+    username: root
+    password: ${DB_PASSWORD}
+  jpa:
+    show-sql: true
+    open-in-view: false
+  jwt:
+    secret: ${JWT_SECRET}
+    accessTokenExpiration: 900 # 15 minutes
+    refreshTokenExpiration: 604800 # 7 days
+# Off by default; enabled by the dev profile (application-dev.yaml).
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
+stripe:
+  secretKey: ${STRIPE_SECRET_KEY}
+  webhookSecretKey: ${STRIPE_WEBHOOK_SECRET_KEY}
+webApp:
+  url: http://localhost:8081
+  paymentSuccessPageRoute: checkout-success.html
+  paymentCancelPageRoute: checkout-cancel.html
