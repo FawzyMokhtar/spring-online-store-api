@@ -5,10 +5,10 @@ import java.util.Objects;
 import org.springframework.lang.NonNull;
 import org.springframework.stereotype.Service;
 
-import com.fm.onlinestore.orders.services.OrderService;
-import com.fm.onlinestore.payments.dtos.CheckoutResponse;
 import com.fm.onlinestore.orders.entities.OrderStatus;
 import com.fm.onlinestore.orders.exceptions.OrderNotPendingException;
+import com.fm.onlinestore.orders.services.OrderService;
+import com.fm.onlinestore.payments.dtos.CheckoutResponse;
 
 import lombok.RequiredArgsConstructor;
 
@@ -35,7 +35,8 @@ public class CheckoutService {
         return response;
     }
 
-    public void handleWebhookEvent(PaymentGatewayVerifyWebhookEventRequest request) throws Exception {
+    // Returns false if the signature is invalid.
+    public boolean handleWebhookEvent(PaymentGatewayVerifyWebhookEventRequest request) throws Exception {
         var event = paymentGateway.verifyAndParseWebhookEvent(request);
 
         if (event.isVerified()) {
@@ -56,6 +57,8 @@ public class CheckoutService {
                 }
             }
         }
+
+        return event.isVerified();
     }
 
 }

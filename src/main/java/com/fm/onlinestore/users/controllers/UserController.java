@@ -98,12 +98,19 @@ public class UserController {
 
     @PutMapping("/{id}")
     @PreAuthorize("#id == authentication.principal or hasRole('ADMIN')")
-    public ResponseEntity<UserDto> updateUser(@PathVariable @NonNull Long id, @RequestBody UpdateUserRequest request) {
+    public ResponseEntity<?> updateUser(@PathVariable @NonNull Long id,
+            @Valid @RequestBody UpdateUserRequest request) {
 
         var user = userRepository.findById(id).orElse(null);
 
         if (user == null) {
             return ResponseEntity.notFound().build();
+        }
+
+        if (!request.getEmail().equalsIgnoreCase(user.getEmail())
+                && userRepository.existsByEmail(request.getEmail())) {
+            return ResponseEntity.badRequest()
+                    .body(new ErrorDto("Update failed").add("email", "Email already exists"));
         }
 
         user.setName(request.getName());

@@ -12,6 +12,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import com.fm.onlinestore.auth.services.JwtService;
+import com.fm.onlinestore.auth.services.TokenType;
 
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -40,7 +41,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         var token = authorizationHeader.replace(BEARER_PREFIX, "");
         var jwt = jwtService.parseToken(token);
 
-        if (jwt == null || jwt.isExpired()) {
+        if (jwt == null || jwt.isExpired() || !jwt.isOfType(TokenType.ACCESS)) {
             filterChain.doFilter(request, response);
             return;
         }

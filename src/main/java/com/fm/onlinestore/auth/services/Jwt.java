@@ -38,6 +38,11 @@ public class Jwt {
         return Role.valueOf(claims.get("role", String.class));
     }
 
+    // False for tokens without a type claim.
+    public boolean isOfType(TokenType type) {
+        return type.name().equals(claims.get("type", String.class));
+    }
+
     public String toString() {
         return Jwts.builder()
                 .claims(claims).signWith(secretKey).compact();

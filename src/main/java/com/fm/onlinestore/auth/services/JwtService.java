@@ -21,13 +21,13 @@ public class JwtService {
     public Jwt generateAccessToken(User user) {
         final Long TOKEN_EXPIRATION_MILLIS = jwtConfig.getAccessTokenExpiration() * 1000;
 
-        return createJwtToken(user, TOKEN_EXPIRATION_MILLIS);
+        return createJwtToken(user, TokenType.ACCESS, TOKEN_EXPIRATION_MILLIS);
     }
 
     public Jwt generateRefreshToken(User user) {
         final Long REFRESH_TOKEN_EXPIRATION_MILLIS = jwtConfig.getRefreshTokenExpiration() * 1000;
 
-        return createJwtToken(user, REFRESH_TOKEN_EXPIRATION_MILLIS);
+        return createJwtToken(user, TokenType.REFRESH, REFRESH_TOKEN_EXPIRATION_MILLIS);
     }
 
     public Jwt parseToken(String token) {
@@ -39,12 +39,13 @@ public class JwtService {
         }
     }
 
-    private Jwt createJwtToken(User user, Long expirationInMillis) {
+    private Jwt createJwtToken(User user, TokenType type, Long expirationInMillis) {
         var claims = Jwts.claims()
                 .subject(user.getId().toString())
                 .add("name", user.getName())
                 .add("email", user.getEmail())
                 .add("role", user.getRole())
+                .add("type", type.name())
                 .issuedAt(new Date())
                 .expiration(new Date(System.currentTimeMillis() + expirationInMillis))
                 .build();

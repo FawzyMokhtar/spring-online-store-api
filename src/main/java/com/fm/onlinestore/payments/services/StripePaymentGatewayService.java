@@ -4,20 +4,26 @@ import java.math.BigDecimal;
 
 import org.springframework.stereotype.Service;
 
+import com.fm.onlinestore.orders.dtos.OrderDto;
 import com.fm.onlinestore.payments.config.StripeConfig;
 import com.fm.onlinestore.payments.config.WebAppConfig;
-import com.fm.onlinestore.orders.dtos.OrderDto;
 import com.fm.onlinestore.payments.exceptions.PaymentGatewayException;
+import com.stripe.exception.EventDataObjectDeserializationException;
+import com.stripe.exception.SignatureVerificationException;
 import com.stripe.exception.StripeException;
+import com.stripe.model.Event;
 import com.stripe.model.PaymentIntent;
+import com.stripe.model.StripeObject;
 import com.stripe.model.checkout.Session;
 import com.stripe.net.Webhook;
 import com.stripe.param.checkout.SessionCreateParams;
 
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 
 @RequiredArgsConstructor
 @Service
+@Slf4j
 public class StripePaymentGatewayService implements PaymentGateway {
     private final StripeConfig stripeConfig;
     private final WebAppConfig webAppConfig;
@@ -61,10 +67,12 @@ public class StripePaymentGatewayService implements PaymentGateway {
             checkoutSession.setCheckoutUrl(session.getUrl());
             return checkoutSession;
         } catch (StripeException e) {
+            log.error("Could not create a Checkout session for order {}", order.getId(), e);
             throw new PaymentGatewayException();
         }
     }
 
+    @Override
     public PaymentGatewayWebhookEvent verifyAndParseWebhookEvent(PaymentGatewayVerifyWebhookEventRequest request) {
         var result = new PaymentGatewayWebhookEvent();
 
@@ -72,44 +80,41 @@ public class StripePaymentGatewayService implements PaymentGateway {
             var event = Webhook.constructEvent(request.getPayload(), request.getSignature(),
                     stripeConfig.getWebhookSecretKey());
 
-            var stripeObject = event.getDataObjectDeserializer().getObject().orElseThrow();
+            result.setVerified(true);
+            result.setEventType(PaymentGatewayEventType.OTHER);
 
-            switch (event.getType()) {
-                case "payment_intent.succeeded" -> {
+            var eventType = switch (event.getType()) {
+                case "payment_intent.succeeded" -> PaymentGatewayEventType.PAYMENT_SUCCEEDED;
+                case "payment_intent.payment_failed" -> PaymentGatewayEventType.PAYMENT_FAILED;
+                default -> PaymentGatewayEventType.OTHER;
+            };
 
-                    var paymentIntent = (PaymentIntent) stripeObject;
-                    var orderId = extractOrderId(paymentIntent);
+            if (eventType != PaymentGatewayEventType.OTHER) {
+                var orderId = ((PaymentIntent) deserialize(event)).getMetadata().get("orderId");
 
-                    result.setVerified(true);
-                    result.setEventType(PaymentGatewayEventType.PAYMENT_SUCCEEDED);
-                    result.setOrderId(orderId);
-                    break;
-                }
-
-                case "payment_intent.payment_failed" -> {
-                    var paymentIntent = (PaymentIntent) stripeObject;
-                    var orderId = extractOrderId(paymentIntent);
-
-                    result.setVerified(true);
-                    result.setEventType(PaymentGatewayEventType.PAYMENT_FAILED);
-                    result.setOrderId(orderId);
-                    break;
-                }
-
-                default -> {
-                    result.setVerified(true);
-                    result.setEventType(PaymentGatewayEventType.OTHER);
-                    break;
+                // Payments created outside this app have no order to update.
+                if (orderId != null) {
+                    result.setEventType(eventType);
+                    result.setOrderId(Long.valueOf(orderId));
                 }
             }
-        } catch (com.stripe.exception.SignatureVerificationException e) {
+        } catch (SignatureVerificationException e) {
             result.setVerified(false);
         }
 
         return result;
     }
 
-    private Long extractOrderId(PaymentIntent paymentIntent) {
-        return Long.valueOf(paymentIntent.getMetadata().get("orderId")).longValue();
+    // getObject() is empty when the event's API version differs from the SDK's.
+    private StripeObject deserialize(Event event) {
+        var deserializer = event.getDataObjectDeserializer();
+
+        return deserializer.getObject().orElseGet(() -> {
+            try {
+                return deserializer.deserializeUnsafe();
+            } catch (EventDataObjectDeserializationException e) {
+                throw new IllegalStateException("Cannot read Stripe event " + event.getId(), e);
+            }
+        });
     }
 }

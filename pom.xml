@@ -11,7 +11,7 @@
     </parent>
     <groupId>com.fm</groupId>
     <artifactId>onlinestore</artifactId>
-    <version>0.0.1-SNAPSHOT</version>
+    <version>1.0.0</version>
     <name>onlinestore</name>
     <description>onlinestore</description>
     <url/>
@@ -28,7 +28,7 @@
         <url/>
     </scm>
     <properties>
-        <java.version>23</java.version>
+        <java.version>25</java.version>
         <!-- Newer than Spring Boot's managed version, for MySQL 9 support. -->
         <flyway.version>12.11.0</flyway.version>
     </properties>
@@ -97,6 +97,11 @@
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-security</artifactId>
+        </dependency>
+        <!-- Provides /actuator/health for the platform's healthcheck. -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-actuator</artifactId>
         </dependency>
         <dependency>
             <groupId>io.jsonwebtoken</groupId>

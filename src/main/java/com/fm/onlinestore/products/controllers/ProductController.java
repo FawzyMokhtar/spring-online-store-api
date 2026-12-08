@@ -26,6 +26,7 @@ import com.fm.onlinestore.products.repositories.CategoryRepository;
 import com.fm.onlinestore.products.repositories.ProductRepository;
 
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import lombok.AllArgsConstructor;
 
 @AllArgsConstructor
@@ -41,7 +42,7 @@ public class ProductController {
     @PostMapping
     @PreAuthorize("hasRole('ADMIN')")
     @Transactional // Keeps the category managed while the product is persisted.
-    public ResponseEntity<ProductDto> createProduct(@RequestBody @NonNull CreateProductRequest request,
+    public ResponseEntity<ProductDto> createProduct(@Valid @RequestBody @NonNull CreateProductRequest request,
             UriComponentsBuilder uriBuilder) {
 
         var product = productMapper.toEntity(request);
@@ -113,7 +114,7 @@ public class ProductController {
     @PutMapping("/{id}")
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<ProductDto> updateProduct(@PathVariable @NonNull Long id,
-            @RequestBody UpdateProductRequest request) {
+            @Valid @RequestBody UpdateProductRequest request) {
 
         var product = productRepository.findById(id).orElse(null);
         var category = categoryRepository.findById(request.getCategoryId()).orElse(null);

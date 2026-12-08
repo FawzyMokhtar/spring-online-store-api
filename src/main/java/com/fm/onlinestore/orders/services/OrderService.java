@@ -7,23 +7,24 @@ import org.springframework.lang.NonNull;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.fm.onlinestore.carts.exceptions.CartIsEmptyException;
+import com.fm.onlinestore.carts.exceptions.CartNotFoundException;
+import com.fm.onlinestore.carts.repositories.CartRepository;
 import com.fm.onlinestore.orders.dtos.OrderDto;
 import com.fm.onlinestore.orders.entities.Order;
 import com.fm.onlinestore.orders.entities.OrderStatus;
-import com.fm.onlinestore.carts.exceptions.CartIsEmptyException;
-import com.fm.onlinestore.carts.exceptions.CartNotFoundException;
 import com.fm.onlinestore.orders.exceptions.OrderNotFoundException;
-import com.fm.onlinestore.orders.exceptions.OrderNotPendingException;
-import com.fm.onlinestore.users.exceptions.UserNotFoundException;
 import com.fm.onlinestore.orders.mappers.OrderMapper;
-import com.fm.onlinestore.carts.repositories.CartRepository;
 import com.fm.onlinestore.orders.repositories.OrderRepository;
+import com.fm.onlinestore.users.exceptions.UserNotFoundException;
 import com.fm.onlinestore.users.repositories.UserRepository;
 
 import lombok.AllArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 
 @Service
 @AllArgsConstructor
+@Slf4j
 public class OrderService {
     private final OrderRepository orderRepository;
     private final CartRepository cartRepository;
@@ -79,28 +80,29 @@ public class OrderService {
         return orderMapper.toDto(orders);
     }
 
+    // Payment events can be repeated or arrive after a failed attempt, so an
+    // unexpected status is not an error.
     @Transactional
     public void markAsPaid(@NonNull Long orderId) {
         var order = orderRepository.findById(orderId).orElseThrow(() -> new OrderNotFoundException());
 
-        if (order.getStatus() != OrderStatus.PENDING) {
-            throw new OrderNotPendingException();
+        // A declined card can be retried in the same Checkout session.
+        if (order.getStatus() == OrderStatus.PENDING || order.getStatus() == OrderStatus.FAILED) {
+            order.setStatus(OrderStatus.PAID);
+            orderRepository.save(order);
+        } else if (order.getStatus() != OrderStatus.PAID) {
+            log.warn("Payment received for order {} with status {}", orderId, order.getStatus());
         }
-
-        order.setStatus(OrderStatus.PAID);
-        orderRepository.save(order);
     }
 
     @Transactional
     public void markAsFailed(@NonNull Long orderId) {
         var order = orderRepository.findById(orderId).orElseThrow(() -> new OrderNotFoundException());
 
-        if (order.getStatus() != OrderStatus.PENDING) {
-            throw new OrderNotPendingException();
+        if (order.getStatus() == OrderStatus.PENDING) {
+            order.setStatus(OrderStatus.FAILED);
+            orderRepository.save(order);
         }
-
-        order.setStatus(OrderStatus.FAILED);
-        orderRepository.save(order);
     }
 
 }

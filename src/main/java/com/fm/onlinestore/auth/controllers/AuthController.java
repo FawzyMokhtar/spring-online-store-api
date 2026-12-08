@@ -16,13 +16,15 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.fm.onlinestore.auth.config.JwtConfig;
-import com.fm.onlinestore.common.dtos.ErrorDto;
 import com.fm.onlinestore.auth.dtos.JwtResponse;
 import com.fm.onlinestore.auth.dtos.LoginRequest;
-import com.fm.onlinestore.users.mappers.UserMapper;
-import com.fm.onlinestore.users.repositories.UserRepository;
 import com.fm.onlinestore.auth.services.AuthService;
 import com.fm.onlinestore.auth.services.JwtService;
+import com.fm.onlinestore.auth.services.LoginAttemptService;
+import com.fm.onlinestore.auth.services.TokenType;
+import com.fm.onlinestore.common.dtos.ErrorDto;
+import com.fm.onlinestore.users.mappers.UserMapper;
+import com.fm.onlinestore.users.repositories.UserRepository;
 
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.Cookie;
@@ -42,13 +44,24 @@ public class AuthController {
     private final UserRepository userRepository;
     private final UserMapper userMapper;
     private final AuthService authService;
+    private final LoginAttemptService loginAttemptService;
 
     @PostMapping("/login")
     public ResponseEntity<JwtResponse> login(@Valid @RequestBody LoginRequest request,
 
             HttpServletResponse response) {
-        authenticationManager.authenticate(
-                new UsernamePasswordAuthenticationToken(request.getEmail(), request.getPassword()));
+        if (loginAttemptService.isBlocked(request.getEmail())) {
+            return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).build();
+        }
+
+        try {
+            authenticationManager.authenticate(
+                    new UsernamePasswordAuthenticationToken(request.getEmail(), request.getPassword()));
+        } catch (BadCredentialsException e) {
+            loginAttemptService.recordFailure(request.getEmail());
+            throw e;
+        }
+        loginAttemptService.reset(request.getEmail());
 
         var user = userRepository.findByEmail(request.getEmail()).orElseThrow();
 
@@ -72,12 +85,15 @@ public class AuthController {
     public ResponseEntity<JwtResponse> refreshToken(@CookieValue("refreshToken") String refreshToken,
             HttpServletResponse response) {
         var jwt = jwtService.parseToken(refreshToken);
-        if (jwt == null || jwt.isExpired()) {
+        if (jwt == null || jwt.isExpired() || !jwt.isOfType(TokenType.REFRESH)) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
         }
 
         var userId = Objects.requireNonNull(jwt.getUserId());
-        var user = userRepository.findById(userId).orElseThrow();
+        var user = userRepository.findById(userId).orElse(null);
+        if (user == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        }
 
         var accessToken = jwtService.generateAccessToken(user);
 

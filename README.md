@@ -4,7 +4,7 @@ A REST API for an online store, built with Spring Boot. It covers user registrat
 
 ## Tech stack
 
-- Java 23, Spring Boot 3.5, Maven (wrapper included)
+- Java 25, Spring Boot 3.5, Maven (wrapper included)
 - Spring Web, Spring Security, Spring Data JPA, Bean Validation
 - MySQL, with Flyway migrations
 - JWT (jjwt), Stripe Java SDK
@@ -15,7 +15,7 @@ A REST API for an online store, built with Spring Boot. It covers user registrat
 
 ### Prerequisites
 
-- JDK 23
+- JDK 25
 - MySQL running on `localhost:3306`, with a `root` user
 - A Stripe test account, and the [Stripe CLI](https://docs.stripe.com/stripe-cli) to receive webhooks locally
 
@@ -37,7 +37,7 @@ Copy `.env.example` to `.env` and fill in the values:
 | `STRIPE_SECRET_KEY` | Stripe secret API key |
 | `STRIPE_WEBHOOK_SECRET_KEY` | Signing secret of the webhook endpoint |
 
-Other settings are in `src/main/resources/application.yaml`, including the database URL, token lifetimes and the web app URL that Stripe redirects to (`http://localhost:8081` by default; the web app is not part of this repository).
+Shared settings, including token lifetimes, are in `src/main/resources/application.yaml`. The database URL and the web app URL are set per profile. The web app URL is where Stripe redirects to and the only origin allowed by CORS (`http://localhost:8081` in `dev`; the web app is not part of this repository). The `dev` profile applies when no profile is set.
 
 ### Run
 
@@ -66,7 +66,8 @@ To call protected endpoints, log in through `POST /auth/login`, then paste the r
 
 - `POST /auth/login` returns an access token (valid for 15 minutes) and sets a `refreshToken` cookie (valid for 7 days). The cookie is `HttpOnly` and `Secure`.
 - Send the access token as `Authorization: Bearer <token>`.
-- `POST /auth/refresh` uses the cookie to issue a new access token.
+- `POST /auth/refresh` uses the cookie to issue a new access token. A refresh token cannot be used as an access token.
+- After 5 failed logins for an email within 15 minutes, further logins for it get `429` until the window ends. The count is kept in memory by each instance.
 
 New accounts get the `USER` role. To make an administrator, update the database and log in again:
 
@@ -120,7 +121,7 @@ Errors that carry a message use this shape, with any field errors next to `error
 
 1. `POST /orders` turns a cart into a `PENDING` order.
 2. `POST /checkout` with the `orderId` returns a Stripe `checkoutUrl`.
-3. Stripe calls the webhook, which handles `payment_intent.succeeded` and `payment_intent.payment_failed`.
+3. Stripe calls the webhook, which handles `payment_intent.succeeded` and `payment_intent.payment_failed`. A successful retry after a failed attempt marks the order `PAID`.
 
 To forward webhooks to your machine:
 
@@ -131,6 +132,46 @@ stripe listen --forward-to localhost:8080/checkout/webhook/stripe
 Put the signing secret it prints into `STRIPE_WEBHOOK_SECRET_KEY`.
 
 The payment provider sits behind the `PaymentGateway` interface; `StripePaymentGatewayService` is its implementation.
+
+## Deployment
+
+### Docker
+
+The image runs with the `prod` profile:
+
+```bash
+docker build -t spring-online-store-api .
+docker run -p 8080:8080 --env-file prod.env spring-online-store-api
+```
+
+| Variable | Description |
+|---|---|
+| `SPRING_DATASOURCE_URL` | JDBC URL, `jdbc:mysql://<host>:<port>/<database>` |
+| `SPRING_DATASOURCE_USERNAME` | Database user |
+| `SPRING_DATASOURCE_PASSWORD` | Database password |
+| `JWT_SECRET` | Use a different value from development |
+| `STRIPE_SECRET_KEY` | Stripe secret API key |
+| `STRIPE_WEBHOOK_SECRET_KEY` | Signing secret of the deployed webhook endpoint |
+| `WEB_APP_URL` | Optional, defaults to `https://fm-online-store.com` |
+| `PORT` | Optional, defaults to `8080` |
+
+### Railway
+
+1. Create a project with a MySQL service, then add a service from this GitHub repository. Railway builds it from the `Dockerfile`.
+2. Set the variables above on the app service. For the database, reference the MySQL service (here named `MySQL`):
+
+   ```
+   SPRING_DATASOURCE_URL=jdbc:mysql://${{MySQL.MYSQLHOST}}:${{MySQL.MYSQLPORT}}/${{MySQL.MYSQLDATABASE}}
+   SPRING_DATASOURCE_USERNAME=${{MySQL.MYSQLUSER}}
+   SPRING_DATASOURCE_PASSWORD=${{MySQL.MYSQLPASSWORD}}
+   ```
+
+3. In the service settings, set the healthcheck path to `/actuator/health`.
+4. Under Networking, add a domain. The refresh cookie needs the API and web app on the same site, for example `api.fm-online-store.com`.
+5. In Stripe, add a webhook endpoint at `https://<domain>/checkout/webhook/stripe` for the two events above, and put its signing secret in `STRIPE_WEBHOOK_SECRET_KEY`.
+6. Add a category and an administrator (see above), and enable database backups.
+
+Flyway migrates the database at startup.
 
 ## Project structure
 

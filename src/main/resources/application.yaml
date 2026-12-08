@@ -1,17 +1,24 @@
 spring:
   application:
     name: onlinestore
-  datasource:
-    url: jdbc:mysql://localhost:3306/onlinestore_api?createDatabaseIfNotExist=true
-    username: root
-    password: ${DB_PASSWORD}
+  # Used only when no profile is set. The Docker image sets "prod".
+  profiles:
+    default: dev
   jpa:
-    show-sql: true
     open-in-view: false
   jwt:
     secret: ${JWT_SECRET}
     access-token-expiration: 900 # 15 minutes
     refresh-token-expiration: 604800 # 7 days
+server:
+  port: ${PORT:8080}
+  # Trust the proxy's X-Forwarded-* headers, so generated URLs use https.
+  forward-headers-strategy: framework
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
 # Off by default; enabled by the dev profile (application-dev.yaml).
 springdoc:
   api-docs:
@@ -22,6 +29,5 @@ stripe:
   secret-key: ${STRIPE_SECRET_KEY}
   webhook-secret-key: ${STRIPE_WEBHOOK_SECRET_KEY}
 web-app:
-  url: http://localhost:8081
   payment-success-page-route: checkout-success.html
   payment-cancel-page-route: checkout-cancel.html
